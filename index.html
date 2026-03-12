@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mipal Engenharia : Sistema Integrado V14.0</title>
+    
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%231B2657%22/><text x=%2250%%22 y=%2255%%22 dominant-baseline=%22central%22 text-anchor=%22middle%22 font-family=%22Arial, sans-serif%22 font-weight=%22bold%22 font-size=%2270%22 fill=%22%23ffffff%22>M</text></svg>" type="image/svg+xml">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+
+    <div id="float-preview"><img id="float-img" src=""></div>
+
+    <div id="login-screen">
+        <div class="login-overlay"></div>
+        <div class="login-box">
+            <div class="login-logo"></div>
+            <div class="login-title">Central Mipal</div>
+            <div class="login-subtitle">Engenharia & Projetos</div>
+            <button class="btn-enter" onclick="enterSystem()">ENTRAR</button>
+        </div>
+    </div>
+
+    <header class="global-header">
+        <div class="header-left">
+            <div class="theme-toggle" onclick="toggleDarkMode()">
+                Tema Escuro
+            </div>
+        </div>
+        <div class="brand" onclick="navigateTo('view-dashboard'); renderCards(null);">
+            <div class="logo-m"></div>
+            <div class="titles"><h1>Mipal Engenharia</h1><p>Central de Ferramentas & Projetos</p></div>
+        </div>
+        <div class="app-version">V.14.0 - Nuvem Ativa</div>
+    </header>
+
+    <div id="drive-modal" class="modal-overlay"><div class="modal-window"><div class="modal-header"><div class="modal-title">Explorador</div><div class="modal-close" onclick="closeDrive()">X</div></div><div class="modal-body"><iframe id="drive-iframe" src="about:blank"></iframe></div></div></div>
+
+    <div id="app-modal" class="modal-overlay">
+        <div class="modal-window" style="width:95%; height:95%;">
+            <div class="modal-header"><div class="modal-title" id="app-modal-title">Aplicativo</div><div class="modal-close" onclick="closeAppModal()">X</div></div>
+            <div class="modal-body"><iframe id="app-iframe" src="" style="width:100%; height:100%; border:none;"></iframe></div>
+        </div>
+    </div>
+
+    <div id="card-edit-modal" class="modal-form-overlay">
+        <div class="modal-form-box">
+            <div class="form-header" id="modal-card-title">Editar Cartão</div>
+            <input type="hidden" id="edit-card-id"><input type="hidden" id="edit-card-section">
+            <div class="form-group"><label>Título do Cartão</label><input type="text" id="edit-title" class="form-control"></div>
+            <div class="form-group"><label>Descrição Curta</label><input type="text" id="edit-desc" class="form-control"></div>
+            <div class="form-group">
+                <label>Ação ao Clicar</label>
+                <select id="edit-action" class="form-control" onchange="toggleCardInputs()">
+                    <option value="link">Abrir Site/HTML (Nova Aba)</option>
+                    <option value="app">Abrir HTML (Janela Flutuante)</option>
+                    <option value="folder">Abrir Sub-Menu (Pasta)</option>
+                    <option value="view">Abrir View Interna (App)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Ícone Visual</label>
+                <select id="edit-icon-type" class="form-control" onchange="toggleIconInput()"><option value="svg">Código SVG</option><option value="url">Link da Imagem</option></select>
+                <textarea id="edit-svg-code" class="form-control" style="height: 60px; margin-top:5px; font-family: monospace; font-size: 10px;"></textarea>
+                <input type="text" id="edit-img-url" class="form-control" style="display:none; margin-top:5px;">
+            </div>
+            <div class="form-group" id="group-url">
+                <label>URL / Caminho / ID da View</label>
+                <input type="text" id="edit-target" class="form-control">
+            </div>
+            <div class="form-actions">
+                <button class="btn-form btn-delete" onclick="deleteCurrentCard()">Excluir</button>
+                <button class="btn-form btn-cancel" onclick="closeCardModal()">Cancelar</button>
+                <button class="btn-form btn-save" onclick="saveCardData()">Salvar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-dashboard" class="view-section active">
+        <div class="menu-container" id="dashboard-content"></div>
+    </div>
+
+<div id="view-chapas" class="view-section">
+        <div class="menu-container">
+            <div class="btn-back-menu" onclick="navigateTo('view-dashboard'); renderCards(null);">← Voltar ao Menu</div>
+            <div class="table-wrapper">
+                
+                <div class="tabs-header">
+                    <button class="tab-btn active" onclick="openTab('aluminio')">ALUMÍNIO</button>
+                    <button class="tab-btn" onclick="openTab('inox')">INOX</button>
+                    <button class="tab-btn" onclick="openTab('alumnaval')">ALUMÍNIO NAVAL</button>
+                    <button class="tab-btn" onclick="openTab('latao')">LATÃO</button>
+                    <button class="tab-btn" onclick="openTab('cobre')">COBRE</button>
+                    <button class="tab-btn" onclick="openTab('galvanizado')">GALVANIZADO</button>
+                </div>
+                
+                <div id="tab-aluminio" class="tab-content active">
+                    <div class="table-header-row"><div class="table-title">CHAPA DE ALUMÍNIO</div></div>
+                    <table class="styled-table"><tbody id="tbody-alum"></tbody></table>
+                    <div class="table-footer" id="footer-alum">Carregando banco de dados...</div>
+                </div>
+                
+                <div id="tab-inox" class="tab-content">
+                    <div class="table-header-row"><div class="table-title">CHAPA DE INOX</div></div>
+                    <table class="styled-table"><tbody id="tbody-inox"></tbody></table>
+                    <div class="table-footer" id="footer-inox">Carregando banco de dados...</div>
+                </div>
+
+                <div id="tab-alumnaval" class="tab-content">
+                    <div class="table-header-row"><div class="table-title">CHAPA DE ALUMÍNIO NAVAL</div></div>
+                    <table class="styled-table"><tbody id="tbody-alumnaval"></tbody></table>
+                    <div class="table-footer" id="footer-alumnaval">Carregando banco de dados...</div>
+                </div>
+
+                <div id="tab-latao" class="tab-content">
+                    <div class="table-header-row"><div class="table-title">CHAPA DE LATÃO</div></div>
+                    <table class="styled-table"><tbody id="tbody-latao"></tbody></table>
+                    <div class="table-footer" id="footer-latao">Carregando banco de dados...</div>
+                </div>
+
+                <div id="tab-cobre" class="tab-content">
+                    <div class="table-header-row"><div class="table-title">CHAPA DE COBRE</div></div>
+                    <table class="styled-table"><tbody id="tbody-cobre"></tbody></table>
+                    <div class="table-footer" id="footer-cobre">Carregando banco de dados...</div>
+                </div>
+
+                <div id="tab-galvanizado" class="tab-content">
+                    <div class="table-header-row"><div class="table-title">CHAPA GALVANIZADA</div></div>
+                    <table class="styled-table"><tbody id="tbody-galvanizado"></tbody></table>
+                    <div class="table-footer" id="footer-galvanizado">Carregando banco de dados...</div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+<div id="view-plugs" class="view-section">
+        <div class="menu-container">
+            <div class="btn-back-menu" onclick="navigateTo('view-dashboard'); renderCards(null);">← Voltar ao Menu</div>
+            <div class="table-wrapper">
+                <div class="table-header-row"><div class="table-title">PLUGS & CONEXÕES BSP</div></div>
+                <table class="styled-table"><tbody id="tbody-plugs"></tbody></table>
+                <div class="table-footer" id="footer-plugs">Carregando banco de dados...</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-gerador" class="view-section">
+        <div class="toolbar"><button class="btn-voltar-app" onclick="navigateTo('view-dashboard'); renderCards(null);">← MENU</button><div class="divider"></div><div class="control-group"><label>Cliente:</label><input type="text" id="cliente"></div><div class="control-group"><label>Passo:</label><select id="padrao" onchange="reiniciarTudo()"><option value="3/8">3/8"</option><option value="1/2">1/2"</option><option value="5/8">5/8"</option></select></div><div class="control-group"><label>Filas:</label><input type="number" id="rows" value="12" min="2" onchange="reiniciarTudo()" style="width:50px"></div><div class="control-group"><label>Tubos:</label><input type="number" id="cols" value="4" min="2" onchange="reiniciarTudo()" style="width:50px"></div><button class="btn-fechar" onclick="fecharCircuito()">Fechar Circuito</button><button class="btn-desfazer" onclick="desfazerUltimo()">Desfazer</button><div class="divider"></div><button class="btn-clear" onclick="limparTudo()">Limpar</button><button class="btn-pdf" onclick="exportarPDF()">Exportar PDF</button></div>
+        <div class="main-layout"><main class="canvas-area"><div class="mode-toggle"><div class="mode-btn active" id="btnModeA" onclick="setMode('A')">a</div><div class="mode-divider"></div><div class="mode-btn" id="btnModeB" onclick="setMode('B')">b</div></div><div id="zoomWrapper" class="viewer-container"><div class="view-box" id="boxLeft"><div id="titleLeft" class="legenda" style="background:#3498db;">LADO TUBO</div><canvas id="canvasLeft"></canvas></div><div class="view-box active-side" id="boxRight"><div id="titleRight" class="legenda" style="background:#e74c3c;">LADO SOLDA</div><canvas id="canvasRight"></canvas></div></div></main></div>
+    </div>
+
+    <div id="view-aletas" class="view-section">
+        <div class="menu-container">
+            <div class="btn-back-menu" onclick="navigateTo('view-dashboard'); renderCards(null);">← Voltar ao Menu</div>
+            <div class="table-wrapper">
+                <div class="table-header-row"><div class="table-title">CATÁLOGO DE ALETAS</div></div>
+                <table class="styled-table"><tbody id="tbody-aletas"></tbody></table>
+                <div class="table-footer" id="footer-aletas">Carregando dados...</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-adaptadores" class="view-section">
+        <div class="menu-container">
+            <div class="btn-back-menu" onclick="navigateTo('view-dashboard'); renderCards(null);">← Voltar ao Menu</div>
+            <div class="table-wrapper">
+                <div class="table-header-row"><div class="table-title">ADAPTADORES E NIPLES</div></div>
+                <table class="styled-table"><tbody id="tbody-adaptadores"></tbody></table>
+                <div class="table-footer" id="footer-adaptadores">Carregando dados...</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-castanhas" class="view-section">
+        <div class="menu-container">
+            <div class="btn-back-menu" onclick="navigateTo('view-dashboard'); renderCards(null);">← Voltar ao Menu</div>
+            <div class="table-wrapper">
+                <div class="table-header-row"><div class="table-title">TABELA DE CASTANHAS</div></div>
+                <table class="styled-table"><tbody id="tbody-castanhas"></tbody></table>
+                <div class="table-footer" id="footer-castanhas">Carregando dados...</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-curvas" class="view-section">
+        <div class="menu-container">
+            <div class="btn-back-menu" onclick="navigateTo('view-dashboard'); renderCards(null);">← Voltar ao Menu</div>
+            <div class="table-wrapper">
+                <div class="table-header-row"><div class="table-title">MEDIDAS DE CURVA E BENGALAS</div></div>
+                <table class="styled-table"><tbody id="tbody-curvas"></tbody></table>
+                <div class="table-footer" id="footer-curvas">Carregando dados...</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-tubos" class="view-section">
+        <div class="menu-container">
+            <div class="btn-back-menu" onclick="navigateTo('view-dashboard'); renderCards(null);">← Voltar ao Menu</div>
+            <div class="table-wrapper">
+                <div class="table-header-row"><div class="table-title">TABELA DE TUBOS</div></div>
+                <table class="styled-table"><tbody id="tbody-tubos"></tbody></table>
+                <div class="table-footer" id="footer-tubos">Carregando dados...</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-eletricos" class="view-section">
+        <div class="menu-container">
+            <div class="btn-back-menu" onclick="navigateTo('view-dashboard'); renderCards(null);">← Voltar ao Menu</div>
+            <div class="table-wrapper">
+                <div class="table-header-row"><div class="table-title">COMPONENTES ELÉTRICOS</div></div>
+                <table class="styled-table"><tbody id="tbody-eletricos"></tbody></table>
+                <div class="table-footer" id="footer-eletricos">Carregando dados...</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-motores" class="view-section">
+        <div class="menu-container">
+            <div class="btn-back-menu" onclick="navigateTo('view-dashboard'); renderCards(null);">← Voltar ao Menu</div>
+            <div class="table-wrapper">
+                <div class="table-header-row"><div class="table-title">TABELA DE MOTORES</div></div>
+                <table class="styled-table"><tbody id="tbody-motores"></tbody></table>
+                <div class="table-footer" id="footer-motores">Carregando dados...</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-valvulas" class="view-section">
+        <div class="menu-container">
+            <div class="btn-back-menu" onclick="navigateTo('view-dashboard'); renderCards(null);">← Voltar ao Menu</div>
+            <div class="table-wrapper">
+                <div class="table-header-row"><div class="table-title">VÁLVULAS E PURGADORES</div></div>
+                <table class="styled-table"><tbody id="tbody-valvulas"></tbody></table>
+                <div class="table-footer" id="footer-valvulas">Carregando dados...</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-borracha" class="view-section">
+        <div class="menu-container">
+            <div class="btn-back-menu" onclick="navigateTo('view-dashboard'); renderCards(null);">← Voltar ao Menu</div>
+            <div class="table-wrapper">
+                <div class="table-header-row"><div class="table-title">CATÁLOGO DE BORRACHAS</div></div>
+                <table class="styled-table"><tbody id="tbody-borracha"></tbody></table>
+                <div class="table-footer" id="footer-borracha">Carregando dados...</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-fixadores" class="view-section">
+        <div class="menu-container">
+            <div class="btn-back-menu" onclick="navigateTo('view-dashboard'); renderCards(null);">← Voltar ao Menu</div>
+            <div class="table-wrapper">
+                <div class="table-header-row"><div class="table-title">FIXADORES GERAL</div></div>
+                <table class="styled-table"><tbody id="tbody-fixadores"></tbody></table>
+                <div class="table-footer" id="footer-fixadores">Carregando dados...</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-repuxo" class="view-section">
+        <div class="menu-container">
+            <div class="btn-back-menu" onclick="navigateTo('view-dashboard'); renderCards(null);">← Voltar ao Menu</div>
+            <div class="table-wrapper">
+                <div class="table-header-row"><div class="table-title">PADRÃO DE REPUXO</div></div>
+                <table class="styled-table"><tbody id="tbody-repuxo"></tbody></table>
+                <div class="table-footer" id="footer-repuxo">Carregando dados...</div>
+            </div>
+        </div>
+    </div>
+
+
+    <div id="view-codificacao" class="view-section">
+        <div class="menu-container">
+            <div class="btn-back-menu" onclick="navigateTo('view-dashboard'); renderCards(null);">← Voltar ao Menu</div>
+            <div class="table-wrapper">
+                <div class="table-header-row"><div class="table-title">CODIFICAÇÃO (INFORMATIVO)</div></div>
+                <table class="styled-table"><tbody id="tbody-codificacao"></tbody></table>
+                <div class="table-footer" id="footer-codificacao">Carregando dados...</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-resistencias" class="view-section">
+        <div class="menu-container">
+            <div class="btn-back-menu" onclick="navigateTo('view-dashboard'); renderCards(null);">← Voltar ao Menu</div>
+            <div class="table-wrapper">
+                <div class="table-header-row"><div class="table-title">CÓDIGO DE RESISTÊNCIAS</div></div>
+                <table class="styled-table"><tbody id="tbody-resistencias"></tbody></table>
+                <div class="table-footer" id="footer-resistencias">Carregando dados...</div>
+            </div>
+        </div>
+    </div>
+
+
+    <div id="view-flanges" class="view-section">
+        <div class="menu-container">
+            <div class="btn-back-menu" onclick="navigateTo('view-dashboard'); renderCards(null);">← Voltar ao Menu</div>
+            <div class="table-wrapper">
+                <div class="table-header-row"><div class="table-title">CÓDIGO DE FLANGES</div></div>
+                <table class="styled-table"><tbody id="tbody-flanges"></tbody></table>
+                <div class="table-footer" id="footer-flanges">Carregando dados...</div>
+            </div>
+        </div>
+    </div>
+<div id="view-radpunch" class="view-section">
+        <div class="menu-container">
+            <div class="btn-back-menu" onclick="navigateTo('view-dashboard'); renderCards(null);">← Voltar ao Menu</div>
+            
+            <div class="shape-toolbar">
+                <div class="shape-btn active" onclick="selecionarForma('redondo')"><svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="20" /></svg><div class="shape-name">Redondo</div></div>
+                <div class="shape-btn" onclick="selecionarForma('quadrado')"><svg viewBox="0 0 50 50"><rect x="10" y="10" width="30" height="30" /></svg><div class="shape-name">Quadrado</div></div>
+                <div class="shape-btn" onclick="selecionarForma('retangular')"><svg viewBox="0 0 50 50"><rect x="5" y="15" width="40" height="20" /></svg><div class="shape-name">Retangular</div></div>
+                <div class="shape-btn" onclick="selecionarForma('oblongo')"><svg viewBox="0 0 50 50"><rect x="5" y="15" width="40" height="20" rx="10" /></svg><div class="shape-name">Oblongo</div></div>
+                <div class="shape-btn" onclick="selecionarForma('sextavado')"><svg viewBox="0 0 50 50" stroke-linejoin="round"><polygon points="25,5 45,15 45,35 25,45 5,35 5,15" /></svg><div class="shape-name">Sextavado</div></div>
+                <div class="shape-btn" onclick="selecionarForma('curvo')"><svg viewBox="0 0 50 50"><path d="M 10 40 Q 25 10 40 40" stroke-width="8" stroke-linecap="round"/></svg><div class="shape-name">Curvo</div></div>
+                <div class="shape-btn" onclick="selecionarForma('especial')"><svg viewBox="0 0 50 50" stroke-linejoin="round"><polygon points="25,3 32,17 47,19 36,30 39,45 25,38 11,45 14,30 3,19 18,17" /></svg><div class="shape-name">Especial</div></div>
+            </div>
+
+            <div class="table-wrapper">
+                <div id="tab-redondo" class="tab-content active"><table class="styled-table"><tbody id="tbody-radpunch-redondo"></tbody></table><div class="table-footer" id="footer-radpunch-redondo"></div></div>
+                <div id="tab-quadrado" class="tab-content"><table class="styled-table"><tbody id="tbody-radpunch-quadrado"></tbody></table><div class="table-footer" id="footer-radpunch-quadrado"></div></div>
+                <div id="tab-retangular" class="tab-content"><table class="styled-table"><tbody id="tbody-radpunch-retangular"></tbody></table><div class="table-footer" id="footer-radpunch-retangular"></div></div>
+                <div id="tab-oblongo" class="tab-content"><table class="styled-table"><tbody id="tbody-radpunch-oblongo"></tbody></table><div class="table-footer" id="footer-radpunch-oblongo"></div></div>
+                <div id="tab-sextavado" class="tab-content"><table class="styled-table"><tbody id="tbody-radpunch-sextavado"></tbody></table><div class="table-footer" id="footer-radpunch-sextavado"></div></div>
+                <div id="tab-curvo" class="tab-content"><table class="styled-table"><tbody id="tbody-radpunch-curvo"></tbody></table><div class="table-footer" id="footer-radpunch-curvo"></div></div>
+                <div id="tab-especial" class="tab-content"><table class="styled-table"><tbody id="tbody-radpunch-especial"></tbody></table><div class="table-footer" id="footer-radpunch-especial"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-coletores" class="view-section">
+        <div class="menu-container">
+            <div class="btn-back-menu" onclick="navigateTo('view-dashboard'); renderCards(null);">← Voltar ao Menu</div>
+            
+            <div class="gerador-top-panel" style="border-radius: 12px;">
+                <div class="panel-row">
+                    <div class="gerador-input-group"><label>Nome do Cliente / Projeto</label><input type="text" id="col-cliente" placeholder="Ex: VMAXAF213" autocomplete="off"></div>
+                </div>
+                <div class="panel-row">
+                    <div class="inline-group"><label>Bitola / Tubo ></label><select id="col-bitola" onchange="atualizarPrefixoColetor()"></select></div>
+                    <div class="inline-group" style="max-width: 200px;"><label>Tipo ></label><select id="col-tipo" style="border-left: 2px solid #eee; margin-left: 10px; border-radius: 0; background: transparent; flex: 1; outline: none; font-weight:bold; color: var(--mipal-blue); border-top:none; border-bottom:none; border-right:none; padding:12px;"><option value="ENTRADA">Entrada</option><option value="SAÍDA">Saída</option></select></div>
+                    <button class="btn-gerar-cod" onclick="gerarCodigoColetor()">GERAR CÓDIGO</button>
+                    <button class="btn-config-seq" onclick="configurarSequenciaColetor()" title="Ajustar Sequencial Manualmente">⚙️</button>
+                </div>
+            </div>
+
+            <div class="banner-destaque" id="col-banner"></div>
+            
+            <div class="info-blocks" id="col-blocks">
+                <div class="block-card"><div class="block-title">Base Fixa</div><div class="block-value" id="col-base-code">CO1381</div><div class="block-desc" id="col-base-desc">Coletor 1.3/8" c/ 3/8"</div></div>
+                <div class="block-card destaque"><div class="block-title">Sequencial</div><div class="block-value" id="col-seq">000</div><div class="block-desc">Número gerado</div></div>
+                <div class="block-card"><div class="block-title">Dados Salvos</div><div class="block-value" style="font-size: 16px; margin-top:5px;" id="col-saved-cli">---</div><div class="block-desc" id="col-saved-tipo">---</div></div>
+            </div>
+
+            <div class="table-wrapper">
+                <div class="table-header-row"><div class="table-title">Histórico de Coletores Gerados</div></div>
+                <table class="styled-table">
+                    <thead><tr><th>Código</th><th>Cliente</th><th>Bitola</th><th>Tipo</th><th>Data</th></tr></thead>
+                    <tbody id="tbody-hist-coletores"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-distribuidores" class="view-section">
+        <div class="menu-container">
+            <div class="btn-back-menu" onclick="navigateTo('view-dashboard'); renderCards(null);">← Voltar ao Menu</div>
+            
+            <div class="visual-legend">
+                <div class="legend-title">CADASTRO DE DISTRIBUIDORES</div>
+                <div class="legend-anatomy">
+                    <div class="anatomy-part"><div class="anatomy-code">DI</div><div class="anatomy-desc">Distribuidor</div></div>
+                    <div class="anatomy-part"><div class="anatomy-code">XX</div><div class="anatomy-desc">Nº Furos</div></div>
+                    <div class="anatomy-part"><div class="anatomy-code">K</div><div class="anatomy-desc">Bitola</div><div class="anatomy-sub">6 - 3/16"<br>7 - 1/4"<br>8 - 5/16"</div></div>
+                    <div class="anatomy-part"><div class="anatomy-code">S</div><div class="anatomy-desc">Saída</div><div class="anatomy-sub">1 - 3/8" | 2 - 1/2"<br>3 - 5/8" | 9 - 3/4"<br>E - Especial</div></div>
+                    <div class="anatomy-part"><div class="anatomy-code">WWW</div><div class="anatomy-desc">Sequencial</div></div>
+                </div>
+            </div>
+
+            <div class="gerador-top-panel">
+                <div class="panel-row">
+                    <div class="gerador-input-group"><label>Cliente / Produto (Ex: EXE4X5I)</label><input type="text" id="dist-cliente" placeholder="Digite o código do produto ou cliente..." autocomplete="off"></div>
+                </div>
+                <div class="panel-row">
+                    <div class="inline-group"><label>Nº Furos ></label><select id="dist-furos"></select></div>
+                    <div class="inline-group"><label>Bitola (K) ></label><select id="dist-bitola"><option value="6">6 (3/16")</option><option value="7">7 (1/4")</option><option value="8">8 (5/16")</option></select></div>
+                    <div class="inline-group"><label>Saída (S) ></label><select id="dist-saida"><option value="1">1 (3/8")</option><option value="2">2 (1/2")</option><option value="3">3 (5/8")</option><option value="9">9 (3/4")</option><option value="E">E (Especial)</option></select></div>
+                    <button class="btn-gerar-cod" onclick="gerarCodigoDistribuidor()">GERAR CÓDIGO</button>
+                    <button class="btn-config-seq" onclick="configurarSequencia('distribuidores')" title="Ajustar Sequencial Manualmente">⚙️</button>
+                </div>
+            </div>
+
+            <div class="banner-destaque" id="dist-banner"></div>
+
+            <div class="info-blocks" id="dist-blocks">
+                <div class="block-card"><div class="block-title">Base Fixa</div><div class="block-value" id="dist-base">DI0000</div><div class="block-desc" id="dist-desc-base">---</div></div>
+                <div class="block-card destaque"><div class="block-title">Sequencial</div><div class="block-value" id="dist-seq">000</div><div class="block-desc">Número gerado</div></div>
+                <div class="block-card"><div class="block-title">Produto / Cliente</div><div class="block-value" style="font-size: 16px; margin-top:5px;" id="dist-saved-cli">---</div></div>
+            </div>
+
+            <div class="table-wrapper">
+                <div class="table-header-row"><div class="table-title">Histórico de Distribuidores Gerados</div></div>
+                <table class="styled-table">
+                    <thead><tr><th>Código</th><th>Produto / Cliente</th><th>Furos</th><th>Bitola</th><th>Saída</th><th>Data</th></tr></thead>
+                    <tbody id="tbody-hist-distribuidores"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore-compat.js"></script>
+    <script src="app.js"></script>
+    
+</body>
+</html>

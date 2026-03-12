@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Mipal Evaporadores : Gerador de Circuito</title>
+    
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%231B2657%22/><text x=%2250%%22 y=%2255%%22 dominant-baseline=%22central%22 text-anchor=%22middle%22 font-family=%22Arial, sans-serif%22 font-weight=%22bold%22 font-size=%2270%22 fill=%22%23ffffff%22>M</text></svg>" type="image/svg+xml">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+        :root {
+            --mipal-blue: #1B2657;       
+            --mipal-green: #A2D46F;      
+            --bg-light: #f0f2f5;        
+            --panel-white: #ffffff;
+            --text-dark: #2c3e50;
+            --sidebar-w: 320px;
+        }
+
+        body { 
+            font-family: 'Segoe UI', Tahoma, sans-serif; 
+            background: var(--bg-light); 
+            margin: 0; padding: 0;
+            display: flex; flex-direction: column; 
+            height: 100vh;
+            overflow: hidden; 
+        }
+
+        /* --- HEADER --- */
+        header {
+            height: 60px; background: var(--mipal-blue); 
+            display: flex; align-items: center; justify-content: center;
+            color: white; z-index: 50; box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            flex-shrink: 0;
+        }
+        h1 { margin: 0; font-size: 20px; text-transform: uppercase; letter-spacing: 2px; }
+
+        /* --- TOOLBAR --- */
+        .toolbar { 
+            height: 80px; background: var(--panel-white); 
+            padding: 0 30px; 
+            border-bottom: 3px solid var(--mipal-green);
+            display: flex; gap: 15px; align-items: center; 
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05); z-index: 40;
+            flex-shrink: 0;
+        }
+        .control-group { display: flex; flex-direction: column; gap: 2px; }
+        label { font-weight: 700; font-size: 10px; color: var(--mipal-blue); text-transform: uppercase; }
+        select, input { padding: 6px; border-radius: 4px; border: 1px solid #ccc; font-weight: 600; font-size: 12px; }
+        input#cliente { width: 200px; }
+
+        button { padding: 8px 15px; cursor: pointer; border: none; border-radius: 4px; font-weight: 700; text-transform: uppercase; font-size: 10px; transition: 0.2s; }
+        .btn-fechar { background: var(--mipal-green); color: var(--mipal-blue); }
+        .btn-desfazer { background: #f39c12; color: white; } 
+        .btn-copiar { background: #8e44ad; color: white; } 
+        .btn-pdf { background: var(--mipal-blue); color: white; margin-left: auto; }
+        .btn-clear { background: #e74c3c; color: white; }
+        button:hover { transform: translateY(-1px); opacity: 0.9; }
+
+        /* --- LAYOUT PRINCIPAL --- */
+        .main-layout { 
+            display: flex; flex: 1; position: relative; overflow: hidden; 
+        }
+
+        /* --- SIDEBAR RETRÁTIL (FIXED PARA NÃO TRAVAR O LAYOUT) --- */
+        .sidebar-container {
+            position: fixed;
+            top: 145px; /* Altura do Header + Toolbar aprox */
+            left: 0;
+            bottom: 0;
+            width: var(--sidebar-w);
+            z-index: 999;
+            transition: transform 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+            transform: translateX(0); /* Aberto */
+            display: flex;
+        }
+
+        .sidebar-container.closed {
+            transform: translateX(-100%); /* Fechado (Escondido na esquerda) */
+        }
+
+        .sidebar-content {
+            flex: 1;
+            background: var(--mipal-blue);
+            color: white;
+            padding: 20px;
+            overflow-y: auto;
+            box-shadow: 4px 0 10px rgba(0,0,0,0.2);
+            border-right: 1px solid rgba(255,255,255,0.1);
+        }
+
+        /* ABA LATERAL (GATILHO) */
+        .sidebar-tab {
+            position: absolute;
+            top: 20px;
+            right: -40px; /* Joga para fora do container */
+            width: 40px;
+            height: 140px;
+            background: var(--mipal-blue);
+            border-radius: 0 8px 8px 0;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer;
+            box-shadow: 4px 2px 6px rgba(0,0,0,0.2);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-left: none;
+        }
+        
+        .sidebar-tab:hover { background: #2a3b80; }
+
+        .gear-icon {
+            width: 22px; height: 22px; margin-bottom: 8px;
+            fill: none; stroke: var(--mipal-green); stroke-width: 2;
+            transition: transform 0.5s ease;
+        }
+        
+        .sidebar-container.closed .gear-icon { transform: rotate(180deg); }
+
+        .tab-text {
+            writing-mode: vertical-rl; text-orientation: mixed;
+            transform: rotate(180deg); color: white; font-weight: bold; font-size: 10px;
+            text-transform: uppercase; letter-spacing: 1px;
+            text-align: center;
+        }
+
+        /* Conteúdo da Sidebar */
+        .instrucao-bloco { margin-bottom: 20px; border-bottom: 1px solid rgba(162, 212, 111, 0.3); padding-bottom: 15px; }
+        .sidebar-content h3 { margin: 0 0 10px 0; font-size: 14px; color: var(--mipal-green); text-transform: uppercase; }
+        .sidebar-content p, .sidebar-content li { font-size: 12px; line-height: 1.5; color: #e0e0e0; }
+        .sidebar-content ul { padding-left: 15px; margin: 0; }
+        .badge { padding: 2px 5px; border-radius: 3px; font-size: 9px; font-weight: bold; color: #1B2657; vertical-align: middle; }
+        .badge-a { background: #f1c40f; } 
+        .badge-b { background: #e67e22; }
+
+        /* --- CANVAS AREA --- */
+        .canvas-area {
+            flex: 1; 
+            background: #f4f4f4;
+            display: flex; flex-direction: column; align-items: center; 
+            overflow: auto; 
+            padding: 30px;
+            position: relative;
+            margin-left: 0; /* Ocupa tudo, a sidebar flutua por cima */
+        }
+
+        /* BOTÃO A/B */
+        .mode-toggle {
+            position: absolute; top: 10px; right: 30px;
+            display: flex; background: white; border: 2px solid #2c3e50;
+            border-radius: 4px; overflow: hidden; font-weight: bold; font-family: sans-serif;
+            z-index: 80; cursor: pointer;
+        }
+        .mode-btn { padding: 5px 12px; font-size: 12px; background: white; color: #2c3e50; transition: 0.2s; }
+        .mode-btn.active { background: #2c3e50; color: white; }
+        .mode-divider { width: 1px; background: #2c3e50; }
+
+        /* CANVAS CONTAINERS */
+        .viewer-container {
+            display: flex; gap: 40px; transform-origin: top center; transition: transform 0.1s; margin-top: 30px;
+        }
+        .view-box {
+            background: white; border-radius: 8px; padding: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1); border: 2px solid transparent;
+        }
+        .view-box.active-side { border-color: var(--mipal-green); box-shadow: 0 0 15px rgba(162, 212, 111, 0.4); }
+
+        .legenda {
+            padding: 8px; font-weight: 700; font-size: 11px; color: white; text-align: center; 
+            border-radius: 4px; margin-bottom: 10px; text-transform: uppercase;
+        }
+
+        /* AR CONTROLS */
+        .air-control {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; width: 60px; min-height: 80px; user-select: none;
+        }
+        .air-circle {
+            width: 20px; height: 20px; border: 3px solid #2c3e50; border-radius: 50%;
+            background: transparent; transition: 0.2s;
+        }
+        .air-circle:hover { background: rgba(0,0,0,0.1); }
+        .air-active { display: none; flex-direction: column; align-items: center; }
+        .air-text { font-weight: bold; font-size: 24px; margin-bottom: 0; color: #2c3e50; }
+        .arrow-icon { width: 40px; height: 30px; stroke: #2c3e50; stroke-width: 4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+        .zoom-tip {
+            position: fixed; bottom: 15px; right: 15px;
+            background: var(--mipal-blue); color: white;
+            padding: 8px 15px; border-radius: 20px; font-size: 10px;
+            opacity: 0.8; pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Mipal Evaporadores : Gerador de Circuito</h1>
+    </header>
+
+    <div class="toolbar">
+        <div class="control-group">
+            <label>Cliente:</label>
+            <input type="text" id="cliente" placeholder="Identificação...">
+        </div>
+        <div class="control-group">
+            <label>Passo:</label>
+            <select id="padrao" onchange="reiniciarTudo()">
+                <option value="3/8">3/8" (22 x 25.4)</option>
+                <option value="1/2">1/2" (27.5 x 31.75)</option>
+                <option value="5/8">5/8" (49 x 50)</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <label>Filas:</label>
+            <input type="number" id="rows" value="12" min="2" onchange="reiniciarTudo()" style="width:50px">
+        </div>
+        <div class="control-group">
+            <label>Tubos:</label>
+            <input type="number" id="cols" value="4" min="2" onchange="reiniciarTudo()" style="width:50px">
+        </div>
+        
+        <button class="btn-fechar" onclick="fecharCircuito()">Fechar Circuito</button>
+        <button class="btn-desfazer" onclick="desfazerUltimo()">Desfazer</button>
+
+        <div class="control-group" style="border-left: 1px solid #ccc; padding-left: 15px; margin-left: 5px;">
+            <label>Cópias:</label>
+            <div style="display: flex; gap: 5px;">
+                <input type="number" id="qtdCopias" value="1" min="1" style="width:50px">
+                <button class="btn-copiar" onclick="copiarCircuito()">Copiar</button>
+            </div>
+        </div>
+
+        <button class="btn-clear" onclick="limparTudo()">Limpar</button>
+        <button class="btn-pdf" onclick="exportarPDF()">Exportar PDF</button>
+    </div>
+
+    <div class="main-layout">
+
+        <div class="sidebar-container" id="sidebarContainer">
+            <div class="sidebar-content">
+                <div class="instrucao-bloco">
+                    <h3>1. Configuração Inicial</h3>
+                    <p>Defina o <b>Cliente</b> e o <b>Passo</b>. O desenho é fixo em 3/8" para visualização, mas o PDF respeitará o passo escolhido.</p>
+                    <p>Use o seletor <b>A/B</b> no canto direito para o lado de início:</p>
+                    <ul>
+                        <li><span class="badge badge-a">A</span> Início Direita (Padrão).</li>
+                        <li><span class="badge badge-b">B</span> Início Esquerda (Invertido).</li>
+                    </ul>
+                </div>
+                <div class="instrucao-bloco">
+                    <h3>2. Desenho</h3>
+                    <ul>
+                        <li>1º Clique = <b>Entrada (E)</b>.</li>
+                        <li>Cliques seguintes = Caminho.</li>
+                        <li>O sistema alterna automaticamente as cores (Azul/Vermelho).</li>
+                    </ul>
+                </div>
+                <div class="instrucao-bloco">
+                    <h3>3. Finalização</h3>
+                    <p>Clique em <b>FECHAR CIRCUITO</b> para marcar a Saída (S).</p>
+                    <p>Use <b>COPIAR</b> para repetir o padrão para baixo.</p>
+                    <p>Selecione a entrada de <b>AR</b> nas laterais e exporte o PDF.</p>
+                </div>
+            </div>
+            
+            <div class="sidebar-tab" onclick="toggleSidebar()">
+                <svg class="gear-icon" viewBox="0 0 24 24">
+                    <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
+                </svg>
+                <span class="tab-text">MANUAL DE INSTRUÇÕES</span>
+            </div>
+        </div>
+
+        <main class="canvas-area">
+            
+            <div class="mode-toggle">
+                <div class="mode-btn active" id="btnModeA" onclick="setMode('A')">a</div>
+                <div class="mode-divider"></div>
+                <div class="mode-btn" id="btnModeB" onclick="setMode('B')">b</div>
+            </div>
+
+            <div id="zoomWrapper" class="viewer-container">
+                <div class="air-control" id="airLeft" onclick="toggleAir('left')">
+                    <div class="air-circle"></div>
+                    <div class="air-active"><span class="air-text">AR</span><svg class="arrow-icon" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></div>
+                </div>
+
+                <div class="view-box" id="boxLeft">
+                    <div id="titleLeft" class="legenda" style="background:#3498db;">LADO TUBO (BENGALAS)</div>
+                    <canvas id="canvasLeft"></canvas>
+                </div>
+                
+                <div class="view-box active-side" id="boxRight">
+                    <div id="titleRight" class="legenda" style="background:#e74c3c;">LADO SOLDA (CURVAS + RASTRO)</div>
+                    <canvas id="canvasRight"></canvas>
+                </div>
+
+                <div class="air-control" id="airRight" onclick="toggleAir('right')">
+                    <div class="air-circle"></div>
+                    <div class="air-active"><span class="air-text">AR</span><svg class="arrow-icon" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div class="zoom-tip">Dica: CTRL + Scroll para Zoom</div>
+
+<script>
+    // --- LÓGICA DE UI ---
+    function toggleSidebar() {
+        const sb = document.getElementById('sidebarContainer');
+        sb.classList.toggle('closed');
+    }
+
+    // --- VARIÁVEIS GLOBAIS ---
+    const canvasL = document.getElementById('canvasLeft');
+    const canvasR = document.getElementById('canvasRight');
+    const ctxL = canvasL.getContext('2d');
+    const ctxR = canvasR.getContext('2d');
+    const zoomWrapper = document.getElementById('zoomWrapper');
+    
+    const titleLeft = document.getElementById('titleLeft');
+    const titleRight = document.getElementById('titleRight');
+
+    let drawingMode = 'A'; // A = Direita Ativa, B = Esquerda Ativa
+
+    // TRAVADO NO VISUAL DE 3/8"
+    const specs = { "3/8": { hp: 22, vp: 25.4, off: 12.7, r: 4.76, mH: 11, mV: 6.4 } };
+
+    let furos = [], circuitos = [], caminhoAtivo = [];
+    let scale = 1.0;
+    const BASE_DRAW_SCALE = 3.5;
+    const DOBRA = 15;
+
+    // --- MODO A/B ---
+    function setMode(mode) {
+        if (confirm("Mudar o modo limpará o desenho atual. Continuar?")) {
+            drawingMode = mode;
+            document.getElementById('btnModeA').classList.toggle('active', mode === 'A');
+            document.getElementById('btnModeB').classList.toggle('active', mode === 'B');
+            document.getElementById('boxRight').classList.toggle('active-side', mode === 'A');
+            document.getElementById('boxLeft').classList.toggle('active-side', mode === 'B');
+
+            if (mode === 'A') {
+                titleLeft.innerText = "LADO TUBO (BENGALAS)";
+                titleLeft.style.background = "#3498db"; 
+                titleRight.innerText = "LADO SOLDA (CURVAS + RASTRO)";
+                titleRight.style.background = "#e74c3c"; 
+            } else {
+                titleLeft.innerText = "LADO SOLDA (CURVAS + RASTRO)";
+                titleLeft.style.background = "#e74c3c"; 
+                titleRight.innerText = "LADO TUBO (BENGALAS)";
+                titleRight.style.background = "#3498db"; 
+            }
+            limparTudo(false);
+        }
+    }
+
+    function toggleAir(side) {
+        const la = document.querySelector('#airLeft .air-active'), lc = document.querySelector('#airLeft .air-circle');
+        const ra = document.querySelector('#airRight .air-active'), rc = document.querySelector('#airRight .air-circle');
+        if (side === 'left') { la.style.display='flex'; lc.style.display='none'; ra.style.display='none'; rc.style.display='block'; }
+        else { ra.style.display='flex'; rc.style.display='none'; la.style.display='none'; lc.style.display='block'; }
+    }
+
+    // --- ZOOM ---
+    window.addEventListener('wheel', (e) => {
+        if (e.ctrlKey) {
+            e.preventDefault();
+            const delta = e.deltaY > 0 ? -0.1 : 0.1;
+            scale = Math.min(Math.max(0.4, scale + delta), 2.0);
+            zoomWrapper.style.transform = `scale(${scale})`;
+        }
+    }, { passive: false });
+
+    // --- LIMPEZA ---
+    function limparTudo(ask = true) {
+        if(!ask || confirm("Deseja limpar todo o desenho atual?")) {
+            circuitos = []; caminhoAtivo = [];
+            document.querySelector('#airLeft .air-active').style.display='none';
+            document.querySelector('#airLeft .air-circle').style.display='block';
+            document.querySelector('#airRight .air-active').style.display='none';
+            document.querySelector('#airRight .air-circle').style.display='block';
+            inicializarGrade();
+        }
+    }
+
+    function reiniciarTudo() { circuitos = []; caminhoAtivo = []; inicializarGrade(); }
+
+    // --- GRADE ---
+    function inicializarGrade() {
+        const s = specs["3/8"]; 
+        const c = parseInt(document.getElementById('cols').value);
+        const r = parseInt(document.getElementById('rows').value);
+        const totalW = ((c - 1) * s.hp + (s.mH * 2)) * BASE_DRAW_SCALE;
+        const totalH = ((r - 1) * s.vp + s.off + (s.mV * 2)) * BASE_DRAW_SCALE + (DOBRA * 2);
+
+        canvasL.width = canvasR.width = totalW;
+        canvasL.height = canvasR.height = totalH;
+
+        furos = [];
+        for(let i=0; i<c; i++) {
+            for(let j=0; j<r; j++) {
+                let x = (s.mH + (i * s.hp)) * BASE_DRAW_SCALE;
+                let y = (s.mV + (j * s.vp)) * BASE_DRAW_SCALE + DOBRA;
+                if (i % 2 !== 0) y += s.off * BASE_DRAW_SCALE;
+                furos.push({ x, y, id: `${i}-${j}` });
+            }
+        }
+        renderizar();
+    }
+
+    // --- RENDER ---
+    function renderizar() {
+        const s = specs["3/8"]; 
+        const canvasW = canvasR.width;
+
+        desenharPlate(ctxL); 
+        furos.forEach(f => desenharFuroIndustrial(ctxL, canvasW - f.x, f.y, s.r * BASE_DRAW_SCALE));
+        
+        desenharPlate(ctxR); 
+        furos.forEach(f => desenharFuroIndustrial(ctxR, f.x, f.y, s.r * BASE_DRAW_SCALE));
+
+        let ctxActive, ctxPassive;
+        if (drawingMode === 'A') { ctxActive = ctxR; ctxPassive = ctxL; } 
+        else { ctxActive = ctxL; ctxPassive = ctxR; }
+
+        const todos = [...circuitos, caminhoAtivo];
+
+        todos.forEach(circ => {
+            if(circ.length === 0) return;
+
+            // Rastro e Letras
+            if (drawingMode === 'A') {
+                desenharRastro(ctxActive, circ, false, 0); 
+                let fechado = (circ !== caminhoAtivo);
+                if (fechado) desenharLetrasES(ctxActive, circ, true, false, 0);
+                else marcarEntrada(ctxActive, circ[0].x, circ[0].y, s.r * BASE_DRAW_SCALE, false);
+            } else {
+                desenharRastro(ctxActive, circ, true, canvasW);
+                let fechado = (circ !== caminhoAtivo);
+                if (fechado) desenharLetrasES(ctxActive, circ, true, true, canvasW);
+                else marcarEntrada(ctxActive, circ[0].x, circ[0].y, s.r * BASE_DRAW_SCALE, true, canvasW);
+            }
+
+            // Tubos Intercalados
+            for (let i = 0; i < circ.length - 1; i++) {
+                const de = circ[i], para = circ[i+1];
+                
+                if (i % 2 === 0) {
+                    if (drawingMode === 'A') {
+                         desenharTubo(ctxL, canvasW - de.x, de.y, canvasW - para.x, para.y, '#3498db', s.r * 1.8 * BASE_DRAW_SCALE);
+                    } else {
+                        desenharTubo(ctxR, de.x, de.y, para.x, para.y, '#3498db', s.r * 1.8 * BASE_DRAW_SCALE);
+                    }
+                } else {
+                    if (drawingMode === 'A') {
+                        desenharTubo(ctxR, de.x, de.y, para.x, para.y, '#e74c3c', s.r * 1.5 * BASE_DRAW_SCALE);
+                    } else {
+                        desenharTubo(ctxL, canvasW - de.x, de.y, canvasW - para.x, para.y, '#e74c3c', s.r * 1.5 * BASE_DRAW_SCALE);
+                    }
+                }
+            }
+        });
+    }
+
+    // --- FUNÇÕES AUXILIARES DE DESENHO ---
+    function desenharPlate(ctx) {
+        const w = ctx.canvas.width, h = ctx.canvas.height;
+        const grad = ctx.createLinearGradient(0,0,w,0);
+        grad.addColorStop(0, '#dce1e3'); grad.addColorStop(1, '#dce1e3');
+        ctx.fillStyle = grad; ctx.fillRect(0, DOBRA, w, h - (DOBRA*2));
+        ctx.fillStyle = '#b0bec5'; ctx.fillRect(0,0,w,DOBRA);
+        ctx.fillStyle = '#78909c'; ctx.fillRect(0,h-DOBRA,w,DOBRA);
+    }
+
+    function desenharFuroIndustrial(ctx, x, y, r) {
+        ctx.beginPath(); ctx.arc(x,y,r*1.15,0,Math.PI*2); ctx.fillStyle='#b0bec5'; ctx.fill();
+        ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fillStyle='#1B2657'; ctx.fill();
+        ctx.strokeStyle='#000'; ctx.lineWidth=0.5;
+        ctx.moveTo(x-r*1.3,y); ctx.lineTo(x+r*1.3,y); ctx.moveTo(x,y-r*1.3); ctx.lineTo(x,y+r*1.3); ctx.stroke();
+    }
+
+    function desenharTubo(ctx, x1, y1, x2, y2, cor, esp) {
+        ctx.beginPath(); ctx.strokeStyle=cor; ctx.lineWidth=esp; ctx.lineCap='round';
+        ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        ctx.beginPath(); ctx.strokeStyle='rgba(255,255,255,0.4)'; ctx.lineWidth=esp/3;
+        ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    }
+
+    function desenharRastro(ctx, caminho, espelhado, w) {
+        if (caminho.length < 2) return;
+        ctx.save(); ctx.beginPath(); ctx.setLineDash([5, 5]);
+        ctx.strokeStyle="rgba(0,0,0,0.4)"; ctx.lineWidth=1;
+        let startX = espelhado ? w - caminho[0].x : caminho[0].x;
+        ctx.moveTo(startX, caminho[0].y);
+        for (let i = 1; i < caminho.length; i++) {
+            let px = espelhado ? w - caminho[i].x : caminho[i].x;
+            ctx.lineTo(px, caminho[i].y);
+        }
+        ctx.stroke(); ctx.restore();
+    }
+
+    function marcarEntrada(ctx, x, y, r, espelhado, w) {
+        let drawX = espelhado ? w - x : x;
+        ctx.beginPath(); ctx.arc(drawX, y, r * 0.7, 0, Math.PI*2);
+        ctx.fillStyle='#2ecc71'; ctx.fill(); ctx.strokeStyle="white"; ctx.stroke();
+        
+        ctx.font = "bold 20px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "black";
+        let offE = espelhado ? 25 : -25; 
+        ctx.fillText("E", drawX + offE, y);
+    }
+
+    function desenharLetrasES(ctx, caminho, fechado, espelhado, w) {
+        marcarEntrada(ctx, caminho[0].x, caminho[0].y, 0, espelhado, w); 
+        if (fechado) {
+            let offS = espelhado ? -25 : 25;
+            let ultimo = caminho[caminho.length-1];
+            let sx = espelhado ? w - ultimo.x : ultimo.x;
+            ctx.fillText("S", sx + offS, ultimo.y); 
+        }
+    }
+
+    // --- INTERAÇÃO ---
+    function handleCanvasClick(e, canvasRef) {
+        if (drawingMode === 'A' && canvasRef !== canvasR) return;
+        if (drawingMode === 'B' && canvasRef !== canvasL) return;
+
+        const rect = canvasRef.getBoundingClientRect();
+        const x = (e.clientX - rect.left) * (canvasRef.width / rect.width);
+        const y = (e.clientY - rect.top) * (canvasRef.height / rect.height);
+        
+        const s = specs["3/8"];
+        let searchX = (drawingMode === 'B') ? canvasRef.width - x : x;
+
+        const clicado = furos.find(f => Math.hypot(f.x - searchX, f.y - y) < s.r * BASE_DRAW_SCALE * 1.5);
+        
+        if (clicado && (!caminhoAtivo.length || clicado !== caminhoAtivo[caminhoAtivo.length-1])) {
+            caminhoAtivo.push(clicado); 
+            renderizar();
+        }
+    }
+    canvasL.addEventListener('mousedown', (e) => handleCanvasClick(e, canvasL));
+    canvasR.addEventListener('mousedown', (e) => handleCanvasClick(e, canvasR));
+
+    // --- BOTÕES ---
+    function fecharCircuito() { if(caminhoAtivo.length>1){ circuitos.push([...caminhoAtivo]); caminhoAtivo=[]; renderizar(); } }
+    function desfazerUltimo() { if(caminhoAtivo.length>0){ caminhoAtivo.pop(); renderizar(); } }
+    
+    function copiarCircuito() {
+        if (circuitos.length === 0) { alert("Feche um circuito primeiro."); return; }
+        const qtd = parseInt(document.getElementById('qtdCopias').value);
+        if (isNaN(qtd) || qtd < 1) return;
+        const base = circuitos[circuitos.length - 1];
+        for (let k = 1; k <= qtd; k++) {
+            let novo = [], possivel = true;
+            for (let pt of base) {
+                let p = pt.id.split('-'), c = parseInt(p[0]), r = parseInt(p[1]) + k;
+                let furo = furos.find(f => f.id === `${c}-${r}`);
+                if (furo) novo.push(furo); else { possivel = false; break; }
+            }
+            if (possivel) circuitos.push(novo); else break;
+        }
+        renderizar();
+    }
+
+    // --- PDF ---
+    async function exportarPDF() {
+        const { jsPDF } = window.jspdf;
+        const nomeCli = document.getElementById('cliente').value || "CLIENTE NÃO INFORMADO";
+        const padraoReal = document.getElementById('padrao').value;
+        const imgL = canvasL.toDataURL("image/png");
+        const imgR = canvasR.toDataURL("image/png");
+        const imgW = canvasL.width * 0.22, imgH = canvasL.height * 0.22;
+        const pageW = (imgW * 2) + 40, pageH = imgH + 110;
+
+        const doc = new jsPDF({ orientation: pageW > pageH ? 'l' : 'p', unit: 'mm', format: [pageW, pageH] });
+
+        doc.setFillColor(27, 38, 87); doc.rect(0, 0, pageW, 45, 'F');
+        doc.setTextColor(255, 255, 255); doc.setFontSize(22); doc.setFont("helvetica", "bold");
+        doc.text("CIRCUITO SERPENTINA", 15, 20);
+        doc.setFontSize(13); doc.text("MIPAL : TECNOLOGIA E CONFIANÇA", 15, 30);
+
+        doc.setTextColor(50, 50, 50); doc.setFontSize(11);
+        doc.text(`CLIENTE: ${nomeCli.toUpperCase()}`, 15, 55);
+        doc.text(`BITOLA: ${padraoReal}"`, 15, 62);
+        
+        let modoTexto = drawingMode === 'A' ? "MODO A (ENTRADA DIREITA)" : "MODO B (ENTRADA ESQUERDA)";
+        doc.text(modoTexto, 15, 69);
+        doc.text(`DATA: ${new Date().toLocaleDateString()}`, pageW - 60, 55);
+
+        doc.setFontSize(10); doc.setTextColor(27, 38, 87);
+        doc.text(titleLeft.innerText, 15, 80);
+        doc.addImage(imgL, 'PNG', 15, 85, imgW, imgH);
+        doc.text(titleRight.innerText, imgW + 25, 80);
+        doc.addImage(imgR, 'PNG', imgW + 25, 85, imgW, imgH);
+
+        const isLA = document.querySelector('#airLeft .air-active').style.display === 'flex';
+        const isRA = document.querySelector('#airRight .air-active').style.display === 'flex';
+        doc.setLineWidth(1.5); doc.setDrawColor(0,0,0); doc.setFontSize(16);
+        const cY = 85 + (imgH / 2);
+
+        if (isLA) {
+            doc.text("AR", 5, cY);
+            doc.line(2, cY+5, 12, cY+5); doc.line(9, cY+2, 12, cY+5); doc.line(9, cY+8, 12, cY+5);
+        }
+        if (isRA) {
+            doc.text("AR", pageW-15, cY);
+            doc.line(pageW-5, cY+5, pageW-15, cY+5); doc.line(pageW-8, cY+2, pageW-15, cY+5); doc.line(pageW-8, cY+8, pageW-15, cY+5);
+        }
+
+        doc.setDrawColor(162, 212, 111); doc.setLineWidth(1); doc.line(15, pageH-12, pageW-15, pageH-12);
+        doc.setFontSize(8); doc.text("Anexe este documento ao SSE.", 15, pageH-7);
+
+        doc.save(`MIPAL_Circuito_${nomeCli.replace(/\s+/g, '_')}.pdf`);
+    }
+
+    reiniciarTudo();
+</script>
+</body>
+</html>
